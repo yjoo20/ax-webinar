@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataFam 부스 기념품 추첨 | BIGXDATA</title>
+<style>
+  :root{
+    --bg:#0a0a1f;
+    --bg2:#12122e;
+    --panel:rgba(255,255,255,.04);
+    --line:rgba(255,255,255,.10);
+    --text:#f5f5ff;
+    --muted:rgba(255,255,255,.55);
+    --accent:#a78bfa;
+    --accent2:#7c3aed;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(1200px 800px at 20% -10%, #1e1b4b 0%, var(--bg) 55%) fixed, var(--bg);
+    color:var(--text);
+    font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  button{font-family:inherit}
+
+  /* ---------- layout ---------- */
+  .app{height:100vh;display:flex;flex-direction:column}
+  header{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+    gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);
+    background:rgba(10,10,31,.6);backdrop-filter:blur(8px);
+  }
+  .brand-kicker{font-size:11px;letter-spacing:2.5px;color:rgba(255,255,255,.45)}
+  .brand-title{font-size:16px;font-weight:700;letter-spacing:-.2px;margin-top:2px}
+  .counters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .chip{
+    border:1px solid var(--line);background:var(--panel);border-radius:999px;
+    padding:7px 14px;font-size:12px;color:var(--muted);white-space:nowrap;
+  }
+  .chip b{color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
+  .tools{display:flex;gap:8px}
+  .tool{
+    border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    border-radius:8px;padding:8px 12px;font-size:12px;cursor:pointer;transition:.15s;
+  }
+  .tool:hover{color:var(--text);border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)}
+
+  main{flex:1 1 auto;display:flex;min-height:0}
+  .stage{
+    flex:1 1 auto;position:relative;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:22px;padding:20px;min-width:0;
+  }
+  aside{
+    flex:0 0 320px;border-left:1px solid var(--line);background:rgba(0,0,0,.22);
+    padding:18px;overflow-y:auto;
+  }
+  aside h2{font-size:12px;letter-spacing:1.6px;color:rgba(255,255,255,.45);margin:0 0 12px;font-weight:600}
+
+  /* ---------- wheel ---------- */
+  .wheel-wrap{position:relative;display:grid;place-items:center}
+  canvas#wheel{display:block;filter:drop-shadow(0 24px 60px rgba(124,58,237,.35))}
+  .pointer{
+    position:absolute;top:-6px;left:50%;transform:translateX(-50%);
+    width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;
+    border-top:30px solid #fbbf24;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));z-index:3;
+  }
+  .hub{
+    position:absolute;width:104px;height:104px;border-radius:50%;
+    background:linear-gradient(160deg,#1e1b4b,#0a0a1f);border:1px solid rgba(167,139,250,.45);
+    display:grid;place-items:center;text-align:center;line-height:1.35;z-index:2;
+    box-shadow:0 0 0 8px rgba(10,10,31,.85), 0 10px 30px rgba(0,0,0,.5);
+  }
+  .hub span{font-size:10px;letter-spacing:2px;color:var(--accent)}
+  .hub strong{display:block;font-size:15px;margin-top:2px}
+
+  .spin{
+    border:none;border-radius:14px;cursor:pointer;
+    padding:18px 62px;font-size:19px;font-weight:800;letter-spacing:1px;color:#fff;
+    background:linear-gradient(135deg,#7c3aed,#a78bfa 55%,#f472b6);
+    box-shadow:0 12px 34px rgba(124,58,237,.45);transition:transform .12s, box-shadow .2s, filter .2s;
+  }
+  .spin:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 16px 40px rgba(124,58,237,.6)}
+  .spin:active:not(:disabled){transform:translateY(1px)}
+  .spin:disabled{filter:grayscale(.7) brightness(.6);cursor:not-allowed;box-shadow:none}
+  .hint{font-size:12px;color:rgba(255,255,255,.35);margin-top:-10px}
+
+  /* ---------- inventory ---------- */
+  .item{
+    border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px;
+    background:var(--panel);transition:.2s;
+  }
+  .item.out{opacity:.4}
+  .item.hit{border-color:var(--accent);background:rgba(167,139,250,.14)}
+  .item-top{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+  .item-top .cnt{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .item-top .cnt b{color:var(--text);font-size:14px}
+  .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.09);margin-top:8px;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:3px;transition:width .5s ease}
+  .meta{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:rgba(255,255,255,.4)}
+
+  /* ---------- result modal ---------- */
+  .veil{
+    position:fixed;inset:0;background:rgba(4,4,16,.82);backdrop-filter:blur(6px);
+    display:none;place-items:center;z-index:40;padding:20px;
+  }
+  .veil.on{display:grid}
+  .card{
+    width:min(560px,92vw);border-radius:22px;padding:40px 34px;text-align:center;
+    background:linear-gradient(165deg,#1b1740,#0d0c24);border:1px solid rgba(167,139,250,.4);
+    box-shadow:0 30px 90px rgba(0,0,0,.65);animation:pop .45s cubic-bezier(.2,1.3,.4,1);
+  }
+  @keyframes pop{from{transform:scale(.82) translateY(18px);opacity:0}to{transform:none;opacity:1}}
+  .card .lbl{font-size:12px;letter-spacing:3px;color:var(--accent)}
+  .card .emoji{font-size:82px;margin:14px 0 6px;line-height:1}
+  .card .name{font-size:38px;font-weight:800;letter-spacing:-.6px}
+  .card .sub{margin-top:10px;font-size:13px;color:var(--muted)}
+  .card .actions{display:flex;gap:10px;justify-content:center;margin-top:28px;flex-wrap:wrap}
+  .btn{
+    border-radius:10px;padding:12px 24px;font-size:14px;font-weight:600;cursor:pointer;
+    border:1px solid var(--line);background:var(--panel);color:var(--text);transition:.15s;
+  }
+  .btn:hover{border-color:rgba(167,139,250,.6);background:rgba(167,139,250,.14)}
+  .btn.primary{background:linear-gradient(135deg,#7c3aed,#a78bfa);border-color:transparent}
+  canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
+
+  /* ---------- settings / history sheet ---------- */
+  .sheet{
+    position:fixed;inset:0;background:rgba(4,4,16,.7);backdrop-filter:blur(4px);
+    display:none;justify-content:center;align-items:center;z-index:45;padding:20px;
+  }
+  .sheet.on{display:flex}
+  .sheet-box{
+    width:min(640px,94vw);max-height:86vh;overflow:auto;border-radius:18px;padding:26px;
+    background:#12122e;border:1px solid var(--line);
+  }
+  .sheet-box h3{margin:0 0 4px;font-size:18px}
+  .sheet-box p.desc{margin:0 0 20px;font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line)}
+  th{font-size:11px;letter-spacing:1px;color:rgba(255,255,255,.4);font-weight:600}
+  td input{
+    width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);
+    border-radius:7px;padding:8px;font-size:13px;font-family:inherit;
+  }
+  td input:focus{outline:none;border-color:var(--accent)}
+  td input.num{width:88px;text-align:right;font-variant-numeric:tabular-nums}
+  .row-end{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+  .sum{font-size:12px;color:var(--muted);margin-top:14px}
+  .toggle{display:flex;align-items:center;gap:10px;font-size:13px;margin-top:18px;color:var(--muted);cursor:pointer}
+  .toggle input{width:16px;height:16px;accent-color:var(--accent2)}
+  .log{font-size:13px}
+  .log div{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+  .log .t{color:rgba(255,255,255,.35);font-variant-numeric:tabular-nums;flex:0 0 92px}
+  .log .n{flex:0 0 30px;color:rgba(255,255,255,.3);text-align:right}
+  .empty{color:var(--muted);font-size:13px;padding:20px 0;text-align:center}
+
+  @media (max-width:1000px){
+    body{overflow:auto}
+    .app{height:auto;min-height:100vh}
+    main{flex-direction:column}
+    aside{flex:1 1 auto;border-left:none;border-top:1px solid var(--line);width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="brand-kicker">BIGXDATA · DATAFAM BOOTH</div>
+      <div class="brand-title">기념품 룰렛 추첨기</div>
+    </div>
+    <div class="counters">
+      <div class="chip">남은 수량 <b id="cLeft">0</b> / <span id="cTotal">0</span></div>
+      <div class="chip">지급 완료 <b id="cGiven">0</b></div>
+    </div>
+    <div class="tools">
+      <button class="tool" id="btnSettings">수량 설정</button>
+      <button class="tool" id="btnHistory">추첨 기록</button>
+      <button class="tool" id="btnUndo">직전 취소</button>
+      <button class="tool" id="btnFull">전체화면</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheel"></canvas>
+        <div class="hub"><div><span>DATAFAM</span><strong>추첨</strong></div></div>
+      </div>
+      <button class="spin" id="btnSpin">돌리기 !</button>
+      <div class="hint">스페이스바 또는 Enter 키로도 돌릴 수 있어요</div>
+    </section>
+
+    <aside>
+      <h2>기념품 재고</h2>
+      <div id="items"></div>
+      <div class="sum" id="probNote"></div>
+    </aside>
+  </main>
+</div>
+
+<!-- 당첨 결과 -->
+<div class="veil" id="veil">
+  <div class="card">
+    <div class="lbl">CONGRATULATIONS</div>
+    <div class="emoji" id="rEmoji">🎁</div>
+    <div class="name" id="rName">기념품</div>
+    <div class="sub" id="rSub"></div>
+    <div class="actions">
+      <button class="btn primary" id="rConfirm">지급 완료</button>
+      <button class="btn" id="rCancel">취소 (재고 복구)</button>
+    </div>
+  </div>
+</div>
+
+<!-- 수량 설정 -->
+<div class="sheet" id="sheetSettings">
+  <div class="sheet-box">
+    <h3>기념품 · 수량 설정</h3>
+    <p class="desc">이름과 준비 수량을 부스 상황에 맞게 수정하세요. 저장하면 브라우저에 보관되어 새로고침해도 유지됩니다.</p>
+    <table>
+      <thead><tr><th style="width:52px">아이콘</th><th>기념품 이름</th><th style="width:104px">준비 수량</th><th style="width:104px">남은 수량</th></tr></thead>
+      <tbody id="setBody"></tbody>
+    </table>
+    <div class="sum" id="setSum"></div>
+    <label class="toggle"><input type="checkbox" id="optWeighted"> 재고 비례 확률 (수량이 많은 기념품이 더 자주 당첨 — 권장)</label>
+    <label class="toggle"><input type="checkbox" id="optSound"> 룰렛 효과음 사용</label>
+    <div class="row-end">
+      <button class="btn" id="setReset">전체 초기화</button>
+      <button class="btn" id="setClose">닫기</button>
+      <button class="btn primary" id="setSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 추첨 기록 -->
+<div class="sheet" id="sheetHistory">
+  <div class="sheet-box">
+    <h3>추첨 기록</h3>
+    <p class="desc">최근 지급 내역입니다. 아래 버튼으로 CSV 파일로 저장할 수 있습니다.</p>
+    <div class="log" id="logBody"></div>
+    <div class="row-end">
+      <button class="btn" id="logCsv">CSV 내려받기</button>
+      <button class="btn primary" id="logClose">닫기</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+(function(){
+'use strict';
+
+/* ============ 기본 데이터 : 6종 · 총 900개 ============ */
+const DEFAULTS = [
+  { id:'tumbler', name:'프리미엄 텀블러', emoji:'🥤', total:50,  color:'#f472b6' },
+  { id:'mouse',   name:'무선 마우스',     emoji:'🖱️', total:80,  color:'#fbbf24' },
+  { id:'ecobag',  name:'데이터팸 에코백', emoji:'👜', total:120, color:'#34d399' },
+  { id:'note',    name:'노트 + 볼펜 세트', emoji:'📓', total:180, color:'#60a5fa' },
+  { id:'pad',     name:'마우스패드',      emoji:'⌨️', total:220, color:'#a78bfa' },
+  { id:'sticker', name:'스티커 팩',       emoji:'🎨', total:250, color:'#f97316' }
+];
+const KEY = 'datafam-raffle-v1';
+
+/* ============ 상태 ============ */
+let state = load();
+
+function freshState(){
+  return {
+    items: DEFAULTS.map(d => Object.assign({}, d, { left:d.total })),
+    history: [],
+    weighted: true,
+    sound: true
+  };
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return freshState();
+    const s = JSON.parse(raw);
+    if(!s || !Array.isArray(s.items) || !s.items.length) return freshState();
+    s.history = s.history || [];
+    s.weighted = s.weighted !== false;
+    s.sound = s.sound !== false;
+    s.items.forEach(it => {
+      it.total = Math.max(0, it.total|0);
+      it.left = Math.min(Math.max(0, it.left|0), it.total);
+    });
+    return s;
+  }catch(e){ return freshState(); }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+
+/* ============ 유틸 ============ */
+const $ = id => document.getElementById(id);
+function rand(){
+  if(window.crypto && crypto.getRandomValues){
+    const a = new Uint32Array(1); crypto.getRandomValues(a);
+    return a[0] / 4294967296;
+  }
+  return Math.random();
+}
+const sum = (arr, f) => arr.reduce((s,x)=>s+f(x), 0);
+function fmtTime(ts){
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2,'0');
+  return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
+
+/* ============ 룰렛 그리기 ============ */
+const cv = $('wheel'), ctx = cv.getContext('2d');
+let size = 460, rot = -Math.PI/2, spinning = false;
+
+function fitWheel(){
+  const stage = document.querySelector('.stage');
+  const avail = Math.min(stage.clientWidth - 40, stage.clientHeight - 190);
+  size = Math.max(280, Math.min(560, avail || 460));
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = size * dpr; cv.height = size * dpr;
+  cv.style.width = size+'px'; cv.style.height = size+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+
+function draw(){
+  const n = state.items.length, seg = Math.PI*2/n, c = size/2, r = c - 10;
+  ctx.clearRect(0,0,size,size);
+
+  ctx.save();
+  ctx.translate(c,c);
+  ctx.rotate(rot);
+
+  state.items.forEach((it,i) => {
+    const a0 = i*seg, a1 = a0+seg, out = it.left <= 0;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.arc(0,0,r,a0,a1);
+    ctx.closePath();
+    const g = ctx.createRadialGradient(0,0,r*0.15,0,0,r);
+    if(out){ g.addColorStop(0,'#2a2a3d'); g.addColorStop(1,'#1a1a28'); }
+    else{ g.addColorStop(0, it.color); g.addColorStop(1, shade(it.color,-28)); }
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(10,10,31,.75)'; ctx.lineWidth = 3; ctx.stroke();
+
+    // 라벨 (화면 왼쪽에 온 조각은 뒤집어서 항상 바로 읽히게)
+    const flip = Math.cos(rot + a0 + seg/2) < 0;
+    const x = flip ? -(r - 22) : (r - 22), s = flip ? -1 : 1;
+    ctx.save();
+    ctx.rotate(a0 + seg/2);
+    if(flip) ctx.rotate(Math.PI);
+    ctx.textAlign = flip ? 'left' : 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = out ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.97)';
+    const fs = Math.max(12, size*0.038);
+    ctx.font = '700 ' + fs + 'px "Pretendard","Noto Sans KR",sans-serif';
+    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
+    ctx.fillText(it.name, x, -fs*0.55*s);
+    ctx.font = '600 ' + (fs*0.72) + 'px "Pretendard","Noto Sans KR",sans-serif';
+    ctx.fillStyle = out ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.78)';
+    ctx.fillText(out ? 'SOLD OUT' : (it.left + '개 남음'), x, fs*0.62*s);
+    ctx.restore();
+  });
+
+  ctx.restore();
+
+  // 테두리 링
+  ctx.beginPath();
+  ctx.arc(c,c,r+3,0,Math.PI*2);
+  ctx.strokeStyle = 'rgba(167,139,250,.55)'; ctx.lineWidth = 6; ctx.stroke();
+}
+
+function shade(hex, amt){
+  const m = hex.replace('#','');
+  const v = parseInt(m.length===3 ? m.split('').map(c=>c+c).join('') : m, 16);
+  const cl = x => Math.max(0, Math.min(255, x));
+  const r = cl((v>>16)+amt), g = cl(((v>>8)&255)+amt), b = cl((v&255)+amt);
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+/* ============ 사운드 ============ */
+let ac = null;
+function tick(){
+  if(!state.sound) return;
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'square'; o.frequency.value = 1100;
+    g.gain.setValueAtTime(.05, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + .05);
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + .05);
+  }catch(e){}
+}
+function fanfare(){
+  if(!state.sound) return;
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f,i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i*.11;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(.16, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .38);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t); o.stop(t + .4);
+    });
+  }catch(e){}
+}
+
+/* ============ 추첨 ============ */
+function pickIndex(){
+  const pool = state.items.map((it,i)=>({it,i})).filter(x=>x.it.left>0);
+  if(!pool.length) return -1;
+  if(state.weighted){
+    const tot = sum(pool, x=>x.it.left);
+    let r = rand()*tot;
+    for(const x of pool){ r -= x.it.left; if(r < 0) return x.i; }
+    return pool[pool.length-1].i;
+  }
+  return pool[Math.floor(rand()*pool.length)].i;
+}
+
+let pending = null; // 확정 대기 중인 당첨
+
+function spin(){
+  if(spinning || pending) return;
+  const idx = pickIndex();
+  if(idx < 0){ alert('모든 기념품이 소진되었습니다. 수고하셨습니다!'); return; }
+
+  spinning = true;
+  $('btnSpin').disabled = true;
+
+  const n = state.items.length, seg = Math.PI*2/n;
+  const jitter = (rand() - .5) * seg * 0.66;
+  const turns = 6 + Math.floor(rand()*3);
+  let target = -Math.PI/2 - (idx + .5)*seg + jitter;
+  while(target < rot + turns*Math.PI*2) target += Math.PI*2;
+
+  const from = rot, delta = target - from, dur = 5200, t0 = performance.now();
+  let lastSeg = Math.floor((rot + Math.PI/2) / seg);
+
+  function frame(now){
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 4);          // easeOutQuart
+    rot = from + delta * e;
+    const cur = Math.floor((rot + Math.PI/2) / seg);
+    if(cur !== lastSeg){ lastSeg = cur; tick(); }
+    draw();
+    if(p < 1){ requestAnimationFrame(frame); }
+    else{
+      rot = ((target % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+      draw();
+      spinning = false;
+      showResult(idx);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function showResult(idx){
+  const it = state.items[idx];
+  pending = { idx: idx, ts: Date.now() };
+  it.left -= 1;                               // 일단 차감, 취소 시 복구
+  render(); save(); draw();
+
+  $('rEmoji').textContent = it.emoji;
+  $('rName').textContent = it.name;
+  $('rSub').textContent = it.name + ' 남은 수량 ' + it.left + '개 · 전체 잔여 ' + sum(state.items,x=>x.left) + '개';
+  $('veil').classList.add('on');
+  fanfare(); confetti();
+  setTimeout(()=>$('rConfirm').focus(), 60);
+}
+
+function confirmResult(){
+  if(!pending) return;
+  const it = state.items[pending.idx];
+  state.history.unshift({ id:it.id, name:it.name, ts:pending.ts });
+  if(state.history.length > 2000) state.history.length = 2000;
+  pending = null;
+  closeResult();
+  save(); render();
+}
+function cancelResult(){
+  if(!pending) return;
+  state.items[pending.idx].left += 1;
+  pending = null;
+  closeResult();
+  save(); render(); draw();
+}
+function closeResult(){
+  $('veil').classList.remove('on');
+  $('btnSpin').disabled = false;
+  stopConfetti();
+}
+
+function undoLast(){
+  if(pending){ cancelResult(); return; }
+  if(!state.history.length){ alert('취소할 추첨 기록이 없습니다.'); return; }
+  const last = state.history[0];
+  const it = state.items.find(x => x.id === last.id);
+  if(!it){ alert('해당 기념품이 목록에 없어 되돌릴 수 없습니다.'); return; }
+  if(!confirm('직전 추첨(' + it.name + ')을 취소하고 재고를 되돌릴까요?')) return;
+  it.left = Math.min(it.total, it.left + 1);
+  state.history.shift();
+  save(); render(); draw();
+}
+
+/* ============ 렌더 ============ */
+function render(){
+  const total = sum(state.items, x=>x.total);
+  const left = sum(state.items, x=>x.left);
+  $('cLeft').textContent = left;
+  $('cTotal').textContent = total;
+  $('cGiven').textContent = total - left;
+
+  const pool = state.items.filter(x=>x.left>0);
+  const poolLeft = sum(pool, x=>x.left);
+
+  $('items').innerHTML = state.items.map(it => {
+    const pct = it.total ? Math.round(it.left / it.total * 100) : 0;
+    let prob = '—';
+    if(it.left > 0 && pool.length){
+      prob = (state.weighted ? (it.left / poolLeft * 100) : (100 / pool.length)).toFixed(1) + '%';
+    }
+    return '<div class="item' + (it.left ? '' : ' out') + '" data-id="' + it.id + '">' +
+      '<div class="item-top"><span class="dot" style="background:' + it.color + '"></span>' +
+      '<span>' + it.emoji + ' ' + esc(it.name) + '</span>' +
+      '<span class="cnt"><b>' + it.left + '</b> / ' + it.total + '</span></div>' +
+      '<div class="bar"><i style="width:' + pct + '%;background:' + it.color + '"></i></div>' +
+      '<div class="meta"><span>' + (it.left ? '당첨 확률 ' + prob : '소진 완료') + '</span>' +
+      '<span>' + (it.total - it.left) + '개 지급</span></div></div>';
+  }).join('');
+
+  $('probNote').textContent = state.weighted
+    ? '재고 비례 확률 · 남은 수량이 많은 기념품이 더 자주 당첨됩니다.'
+    : '동일 확률 · 남아 있는 종류끼리 같은 확률로 당첨됩니다.';
+
+  $('btnSpin').disabled = spinning || !!pending || left === 0;
+  $('btnSpin').textContent = left === 0 ? '기념품 소진' : '돌리기 !';
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function flash(id){
+  const el = document.querySelector('.item[data-id="' + id + '"]');
+  if(el){ el.classList.add('hit'); setTimeout(()=>el.classList.remove('hit'), 1600); }
+}
+
+/* ============ 색종이 ============ */
+const cf = $('confetti'), cfx = cf.getContext('2d');
+let parts = [], cfRaf = 0;
+function confetti(){
+  cf.width = innerWidth; cf.height = innerHeight;
+  cf.style.display = 'block';
+  const colors = state.items.map(i=>i.color).concat(['#fff','#fbbf24']);
+  parts = Array.from({length:150}, () => ({
+    x: innerWidth/2 + (Math.random()-.5)*innerWidth*.5,
+    y: innerHeight*.35 + (Math.random()-.5)*80,
+    vx: (Math.random()-.5)*13, vy: Math.random()*-13 - 4,
+    w: 6+Math.random()*7, h: 8+Math.random()*10,
+    rot: Math.random()*Math.PI, vr: (Math.random()-.5)*.3,
+    c: colors[Math.floor(Math.random()*colors.length)]
+  }));
+  cancelAnimationFrame(cfRaf);
+  cfRaf = requestAnimationFrame(stepConfetti);
+}
+function stepConfetti(){
+  cfx.clearRect(0,0,cf.width,cf.height);
+  let alive = 0;
+  parts.forEach(p => {
+    p.vy += .32; p.x += p.vx; p.y += p.vy; p.vx *= .995; p.rot += p.vr;
+    if(p.y < cf.height + 40) alive++;
+    cfx.save(); cfx.translate(p.x,p.y); cfx.rotate(p.rot);
+    cfx.fillStyle = p.c; cfx.fillRect(-p.w/2,-p.h/2,p.w,p.h); cfx.restore();
+  });
+  if(alive) cfRaf = requestAnimationFrame(stepConfetti);
+  else stopConfetti();
+}
+function stopConfetti(){
+  cancelAnimationFrame(cfRaf);
+  cfx.clearRect(0,0,cf.width,cf.height);
+  cf.style.display = 'none';
+}
+
+/* ============ 설정 시트 ============ */
+function openSettings(){
+  $('setBody').innerHTML = state.items.map((it,i) =>
+    '<tr>' +
+    '<td><input data-k="emoji" data-i="' + i + '" value="' + esc(it.emoji) + '" style="text-align:center"></td>' +
+    '<td><input data-k="name"  data-i="' + i + '" value="' + esc(it.name) + '"></td>' +
+    '<td><input class="num" type="number" min="0" data-k="total" data-i="' + i + '" value="' + it.total + '"></td>' +
+    '<td><input class="num" type="number" min="0" data-k="left"  data-i="' + i + '" value="' + it.left + '"></td>' +
+    '</tr>').join('');
+  $('optWeighted').checked = state.weighted;
+  $('optSound').checked = state.sound;
+  updateSetSum();
+  $('sheetSettings').classList.add('on');
+}
+function updateSetSum(){
+  const inputs = [...$('setBody').querySelectorAll('input[data-k="total"]')];
+  const t = inputs.reduce((s,el)=>s + (parseInt(el.value,10)||0), 0);
+  const l = [...$('setBody').querySelectorAll('input[data-k="left"]')].reduce((s,el)=>s + (parseInt(el.value,10)||0), 0);
+  $('setSum').textContent = '총 준비 수량 ' + t + '개 · 남은 수량 합계 ' + l + '개';
+}
+function saveSettings(){
+  $('setBody').querySelectorAll('input').forEach(el => {
+    const i = +el.dataset.i, k = el.dataset.k, it = state.items[i];
+    if(k === 'total' || k === 'left') it[k] = Math.max(0, parseInt(el.value,10) || 0);
+    else if(String(el.value).trim()) it[k] = String(el.value).trim();
+  });
+  state.items.forEach(it => { it.left = Math.min(it.left, it.total); });
+  state.weighted = $('optWeighted').checked;
+  state.sound = $('optSound').checked;
+  save(); render(); draw();
+  $('sheetSettings').classList.remove('on');
+}
+function resetAll(){
+  if(!confirm('모든 재고와 추첨 기록을 초기 상태(6종 900개)로 되돌립니다. 계속할까요?')) return;
+  state = freshState();
+  save(); render(); draw();
+  $('sheetSettings').classList.remove('on');
+}
+
+/* ============ 기록 시트 ============ */
+function openHistory(){
+  const h = state.history;
+  $('logBody').innerHTML = h.length
+    ? h.slice(0,300).map((r,i) =>
+        '<div><span class="n">' + (h.length - i) + '</span><span class="t">' + fmtTime(r.ts) + '</span><span>' + esc(r.name) + '</span></div>'
+      ).join('')
+    : '<div class="empty">아직 추첨 기록이 없습니다.</div>';
+  $('sheetHistory').classList.add('on');
+}
+function downloadCsv(){
+  if(!state.history.length){ alert('내려받을 기록이 없습니다.'); return; }
+  const rows = [['순번','일시','기념품']].concat(
+    state.history.slice().reverse().map((r,i) => [i+1, new Date(r.ts).toLocaleString('ko-KR'), r.name])
+  );
+  const csv = '﻿' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'datafam-raffle-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+/* ============ 이벤트 ============ */
+$('btnSpin').addEventListener('click', spin);
+$('rConfirm').addEventListener('click', () => { const id = pending && state.items[pending.idx].id; confirmResult(); if(id) flash(id); });
+$('rCancel').addEventListener('click', cancelResult);
+$('btnUndo').addEventListener('click', undoLast);
+$('btnSettings').addEventListener('click', openSettings);
+$('setSave').addEventListener('click', saveSettings);
+$('setClose').addEventListener('click', () => $('sheetSettings').classList.remove('on'));
+$('setReset').addEventListener('click', resetAll);
+$('setBody').addEventListener('input', updateSetSum);
+$('btnHistory').addEventListener('click', openHistory);
+$('logClose').addEventListener('click', () => $('sheetHistory').classList.remove('on'));
+$('logCsv').addEventListener('click', downloadCsv);
+$('btnFull').addEventListener('click', () => {
+  if(document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+});
+
+document.addEventListener('keydown', e => {
+  if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if(e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter'){
+    e.preventDefault();
+    if(pending) confirmResult();
+    else if($('sheetSettings').classList.contains('on') || $('sheetHistory').classList.contains('on')) return;
+    else spin();
+  }
+  if(e.code === 'Escape'){
+    if(pending) cancelResult();
+    $('sheetSettings').classList.remove('on');
+    $('sheetHistory').classList.remove('on');
+  }
+});
+window.addEventListener('resize', () => {
+  fitWheel();
+  if(cf.style.display === 'block'){ cf.width = innerWidth; cf.height = innerHeight; }
+});
+
+/* ============ 시작 ============ */
+render();
+fitWheel();
+})();
+</script>
+</body>
+</html>
