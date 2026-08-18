@@ -56,7 +56,7 @@
   main{flex:1 1 auto;display:flex;min-height:0}
   .stage{
     flex:1 1 auto;position:relative;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:22px;padding:20px;min-width:0;
+    align-items:center;justify-content:center;gap:14px;padding:14px 20px;min-width:0;
   }
   aside{
     flex:0 0 320px;border-left:1px solid var(--line);background:rgba(0,0,0,.22);
@@ -73,24 +73,34 @@
     border-top:30px solid #fbbf24;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));z-index:3;
   }
   .hub{
-    position:absolute;width:104px;height:104px;border-radius:50%;
-    background:linear-gradient(160deg,#1e1b4b,#0a0a1f);border:1px solid rgba(167,139,250,.45);
-    display:grid;place-items:center;text-align:center;line-height:1.35;z-index:2;
-    box-shadow:0 0 0 8px rgba(10,10,31,.85), 0 10px 30px rgba(0,0,0,.5);
+    position:absolute;width:138px;height:138px;border-radius:50%;padding:0;cursor:pointer;
+    background:radial-gradient(circle at 50% 32%, #3d2f8f, #14133a 72%);
+    border:2px solid rgba(167,139,250,.75);color:var(--text);
+    display:grid;place-items:center;text-align:center;line-height:1.3;z-index:2;
+    box-shadow:0 0 0 9px rgba(10,10,31,.9), 0 0 24px rgba(124,58,237,.5), 0 10px 30px rgba(0,0,0,.5);
+    transition:transform .14s, box-shadow .2s, filter .2s;
+    animation:hubPulse 2.6s ease-in-out infinite;
   }
-  .hub span{font-size:10px;letter-spacing:2px;color:var(--accent)}
-  .hub strong{display:block;font-size:15px;margin-top:2px}
+  @keyframes hubPulse{
+    0%,100%{box-shadow:0 0 0 9px rgba(10,10,31,.9), 0 0 0 9px rgba(167,139,250,.35), 0 10px 30px rgba(0,0,0,.5)}
+    70%{box-shadow:0 0 0 9px rgba(10,10,31,.9), 0 0 0 26px rgba(167,139,250,0), 0 10px 30px rgba(0,0,0,.5)}
+  }
+  .hub:hover:not(:disabled){transform:scale(1.06)}
+  .hub:active:not(:disabled){transform:scale(.97)}
+  .hub:disabled{cursor:not-allowed;filter:grayscale(.65) brightness(.6);animation:none}
+  .hub span{display:block;font-size:10px;letter-spacing:2.5px;color:var(--accent)}
+  .hub strong{display:block;font-size:21px;font-weight:800;letter-spacing:.5px;margin-top:3px}
 
   .spin{
     border:none;border-radius:14px;cursor:pointer;
-    padding:18px 62px;font-size:19px;font-weight:800;letter-spacing:1px;color:#fff;
+    padding:13px 44px;font-size:16px;font-weight:700;letter-spacing:1px;color:#fff;
     background:linear-gradient(135deg,#7c3aed,#a78bfa 55%,#f472b6);
     box-shadow:0 12px 34px rgba(124,58,237,.45);transition:transform .12s, box-shadow .2s, filter .2s;
   }
   .spin:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 16px 40px rgba(124,58,237,.6)}
   .spin:active:not(:disabled){transform:translateY(1px)}
   .spin:disabled{filter:grayscale(.7) brightness(.6);cursor:not-allowed;box-shadow:none}
-  .hint{font-size:12px;color:rgba(255,255,255,.35);margin-top:-10px}
+  .hint{font-size:12px;color:rgba(255,255,255,.35);margin-top:-6px}
 
   /* ---------- inventory ---------- */
   .item{
@@ -210,6 +220,7 @@
       <button class="tool" id="btnSettings">수량 설정</button>
       <button class="tool" id="btnResetStock">수량 리셋</button>
       <button class="tool" id="btnHide">재고 숨기기</button>
+      <button class="tool" id="btnSound">효과음 ON</button>
       <button class="tool" id="btnHistory">추첨 기록</button>
       <button class="tool" id="btnUndo">직전 취소</button>
       <button class="tool" id="btnFull">전체화면</button>
@@ -221,10 +232,10 @@
       <div class="wheel-wrap">
         <div class="pointer"></div>
         <canvas id="wheel"></canvas>
-        <div class="hub"><div><span>DATAFAM</span><strong>추첨</strong></div></div>
+        <button class="hub" id="hubSpin"><span>DATAFAM</span><strong>돌리기 !</strong></button>
       </div>
       <button class="spin" id="btnSpin">돌리기 !</button>
-      <div class="hint">스페이스바 또는 Enter 키로도 돌릴 수 있어요</div>
+      <div class="hint">룰렛 가운데 · 아래 버튼 · 스페이스바 모두 사용할 수 있어요</div>
     </section>
 
     <aside>
@@ -375,8 +386,8 @@ let size = 460, rot = -Math.PI/2, spinning = false;
 
 function fitWheel(){
   const stage = document.querySelector('.stage');
-  const avail = Math.min(stage.clientWidth - 40, stage.clientHeight - 190);
-  size = Math.max(280, Math.min(560, avail || 460));
+  const avail = Math.min(stage.clientWidth - 40, stage.clientHeight - 132);
+  size = Math.max(280, Math.min(760, avail || 460));
   const dpr = window.devicePixelRatio || 1;
   cv.width = size * dpr; cv.height = size * dpr;
   cv.style.width = size+'px'; cv.style.height = size+'px';
@@ -451,32 +462,85 @@ function shade(hex, amt){
 }
 
 /* ============ 사운드 ============ */
-let ac = null;
-function tick(){
-  if(!state.sound) return;
+let ac = null, clackBuf = null, whoosh = null;
+
+function ensureAudio(){
   try{
-    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'square'; o.frequency.value = 1100;
-    g.gain.setValueAtTime(.05, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + .05);
-    o.connect(g); g.connect(ac.destination);
-    o.start(); o.stop(ac.currentTime + .05);
+    if(!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if(ac.state === 'suspended') ac.resume();   // 브라우저 자동재생 정책: 클릭 시점에 깨움
+  }catch(e){ ac = null; }
+  return ac;
+}
+function noiseBuffer(dur){
+  const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = Math.random()*2 - 1;
+  return buf;
+}
+
+// 핀이 걸리는 '딱' 소리 — 회전이 느려질수록 간격이 벌어진다
+function tick(vol){
+  if(!state.sound || !ensureAudio()) return;
+  try{
+    if(!clackBuf) clackBuf = noiseBuffer(.05);
+    const t = ac.currentTime;
+    const src = ac.createBufferSource(); src.buffer = clackBuf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 7;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(.04 + .18*vol, t + .004);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .07);
+    src.connect(bp); bp.connect(g); g.connect(ac.destination);
+    src.start(t); src.stop(t + .09);
   }catch(e){}
 }
-function fanfare(){
-  if(!state.sound) return;
+
+// 회전하는 동안 깔리는 바람소리 — 속도에 따라 음량·음색이 변한다
+function startWhoosh(dur){
+  if(!state.sound || !ensureAudio()) return;
   try{
-    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
-    [523.25, 659.25, 783.99, 1046.5].forEach((f,i) => {
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i*.11;
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(.0001, t);
-      g.gain.exponentialRampToValueAtTime(.16, t + .02);
-      g.gain.exponentialRampToValueAtTime(.0001, t + .38);
+    const src = ac.createBufferSource(); src.buffer = noiseBuffer(dur/1000 + .5);
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .7;
+    const g = ac.createGain(); g.gain.value = 0;
+    src.connect(bp); bp.connect(g); g.connect(ac.destination);
+    src.start();
+    whoosh = { src:src, g:g, bp:bp };
+  }catch(e){ whoosh = null; }
+}
+function setWhoosh(speed){
+  if(!whoosh) return;
+  try{
+    whoosh.g.gain.setTargetAtTime(.11 * speed, ac.currentTime, .05);
+    whoosh.bp.frequency.setTargetAtTime(350 + 1500*speed, ac.currentTime, .05);
+  }catch(e){}
+}
+function stopWhoosh(){
+  if(!whoosh) return;
+  try{
+    whoosh.g.gain.setTargetAtTime(0, ac.currentTime, .06);
+    whoosh.src.stop(ac.currentTime + .35);
+  }catch(e){}
+  whoosh = null;
+}
+
+// 당첨 팡파레 — 상승 아르페지오 + 마무리 화음 + 반짝임
+function fanfare(){
+  if(!state.sound || !ensureAudio()) return;
+  try{
+    const t0 = ac.currentTime;
+    const note = (f, at, len, vol, type) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol, at + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, at + len);
       o.connect(g); g.connect(ac.destination);
-      o.start(t); o.stop(t + .4);
-    });
+      o.start(at); o.stop(at + len + .02);
+    };
+    [523.25, 659.25, 783.99, 1046.5].forEach((f,i) => note(f, t0 + i*.09, .3, .15));
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => note(f, t0 + .40, .9, .12));   // 마무리 화음
+    [1567.98, 2093.0].forEach((f,i) => note(f, t0 + .52 + i*.07, .35, .05, 'sine')); // 반짝임
   }catch(e){}
 }
 
@@ -502,6 +566,7 @@ function spin(){
 
   spinning = true;
   $('btnSpin').disabled = true;
+  $('hubSpin').disabled = true;
 
   const n = state.items.length, seg = Math.PI*2/n;
   const jitter = (rand() - .5) * seg * 0.66;
@@ -510,19 +575,24 @@ function spin(){
   while(target < rot + turns*Math.PI*2) target += Math.PI*2;
 
   const from = rot, delta = target - from, dur = 2500, t0 = performance.now();
-  let lastSeg = Math.floor((rot + Math.PI/2) / seg);
+  const pin = Math.PI*2/24;                   // 한 바퀴에 24번 '딱' 소리
+  let lastPin = Math.floor(rot / pin);
+  startWhoosh(dur);
 
   function frame(now){
     const p = Math.min(1, (now - t0) / dur);
     const e = 1 - Math.pow(1 - p, 4);          // easeOutQuart
+    const speed = Math.pow(1 - p, 3);          // 남은 속도 (0~1)
     rot = from + delta * e;
-    const cur = Math.floor((rot + Math.PI/2) / seg);
-    if(cur !== lastSeg){ lastSeg = cur; tick(); }
+    const cur = Math.floor(rot / pin);
+    if(cur !== lastPin){ lastPin = cur; tick(speed); }
+    setWhoosh(speed);
     draw();
     if(p < 1){ requestAnimationFrame(frame); }
     else{
       rot = ((target % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
       draw();
+      stopWhoosh();
       spinning = false;
       showResult(idx);
     }
@@ -566,6 +636,7 @@ function cancelResult(){
   save(); render(); draw();
 }
 function closeResult(){
+  stopWhoosh();
   $('veil').classList.remove('on');
   $('rSoldout').classList.remove('on');
   $('btnSpin').disabled = false;
@@ -616,8 +687,13 @@ function render(){
     ? '재고 비례 확률 · 남은 수량이 많은 기념품이 더 자주 당첨됩니다.'
     : '동일 확률 · 남아 있는 종류끼리 같은 확률로 당첨됩니다.';
 
-  $('btnSpin').disabled = spinning || !!pending || left === 0;
+  const lock = spinning || !!pending || left === 0;
+  $('btnSpin').disabled = lock;
   $('btnSpin').textContent = left === 0 ? '기념품 소진' : '돌리기 !';
+  $('hubSpin').disabled = lock;
+  $('hubSpin').querySelector('strong').textContent = left === 0 ? '소진' : '돌리기 !';
+  $('btnSound').textContent = state.sound ? '효과음 ON' : '효과음 OFF';
+  $('btnSound').classList.toggle('active', !state.sound);
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
@@ -782,6 +858,12 @@ function downloadCsv(){
 
 /* ============ 이벤트 ============ */
 $('btnSpin').addEventListener('click', spin);
+$('hubSpin').addEventListener('click', spin);
+$('btnSound').addEventListener('click', () => {
+  state.sound = !state.sound;
+  if(state.sound) ensureAudio(); else stopWhoosh();
+  save(); render();
+});
 $('rConfirm').addEventListener('click', () => { const id = pending && state.items[pending.idx].id; confirmResult(); if(id) flash(id); });
 $('rCancel').addEventListener('click', cancelResult);
 $('btnUndo').addEventListener('click', undoLast);
