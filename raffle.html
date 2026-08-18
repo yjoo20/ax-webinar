@@ -102,6 +102,26 @@
   .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.09);margin-top:8px;overflow:hidden}
   .bar>i{display:block;height:100%;border-radius:3px;transition:width .5s ease}
   .meta{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:rgba(255,255,255,.4)}
+  .mini{
+    margin-top:9px;width:100%;border:1px dashed rgba(167,139,250,.55);border-radius:8px;
+    background:rgba(167,139,250,.10);color:#c4b5fd;padding:7px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s;
+  }
+  .mini:hover{background:rgba(167,139,250,.22);color:#fff}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:11px;letter-spacing:1px;color:rgba(255,255,255,.45);margin-bottom:6px;font-weight:600}
+  .field input{
+    width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:11px;font-size:14px;font-family:inherit;
+  }
+  .field input:focus{outline:none;border-color:var(--accent)}
+  .field.inline{display:flex;gap:12px}
+  .field.inline>div{flex:1}
+  .soldout-note{
+    margin-top:22px;padding:14px;border-radius:12px;border:1px dashed rgba(251,191,36,.5);
+    background:rgba(251,191,36,.10);font-size:13px;color:#fde68a;display:none;
+  }
+  .soldout-note.on{display:block}
+  .soldout-note button{margin-top:10px}
 
   /* ---------- result modal ---------- */
   .veil{
@@ -212,6 +232,10 @@
     <div class="emoji" id="rEmoji">🎁</div>
     <div class="name" id="rName">기념품</div>
     <div class="sub" id="rSub"></div>
+    <div class="soldout-note" id="rSoldout">
+      <div id="rSoldoutText"></div>
+      <button class="btn" id="rSwap">다음 기념품으로 교체하기</button>
+    </div>
     <div class="actions">
       <button class="btn primary" id="rConfirm">지급 완료</button>
       <button class="btn" id="rCancel">취소 (재고 복구)</button>
@@ -252,6 +276,23 @@
   </div>
 </div>
 
+<!-- 소진 기념품 교체 -->
+<div class="sheet" id="sheetSwap">
+  <div class="sheet-box" style="width:min(460px,94vw)">
+    <h3>기념품 교체</h3>
+    <p class="desc" id="swapDesc"></p>
+    <div class="field inline">
+      <div style="flex:0 0 84px"><label>아이콘</label><input id="swapEmoji" style="text-align:center"></div>
+      <div><label>새 기념품 이름</label><input id="swapName" placeholder="예: 빅스데이터 보조배터리"></div>
+    </div>
+    <div class="field"><label>준비 수량</label><input id="swapQty" type="number" min="0" step="1"></div>
+    <div class="row-end">
+      <button class="btn" id="swapCancel">취소</button>
+      <button class="btn primary" id="swapApply">교체 적용</button>
+    </div>
+  </div>
+</div>
+
 <canvas id="confetti"></canvas>
 
 <script>
@@ -260,14 +301,14 @@
 
 /* ============ 기본 데이터 : 6종 · 총 900개 ============ */
 const DEFAULTS = [
-  { id:'tumbler', name:'프리미엄 텀블러', emoji:'🥤', total:50,  color:'#f472b6' },
-  { id:'mouse',   name:'무선 마우스',     emoji:'🖱️', total:80,  color:'#fbbf24' },
-  { id:'ecobag',  name:'데이터팸 에코백', emoji:'👜', total:120, color:'#34d399' },
-  { id:'note',    name:'노트 + 볼펜 세트', emoji:'📓', total:180, color:'#60a5fa' },
-  { id:'pad',     name:'마우스패드',      emoji:'⌨️', total:220, color:'#a78bfa' },
-  { id:'sticker', name:'스티커 팩',       emoji:'🎨', total:250, color:'#f97316' }
+  { id:'bag',     name:'빅스데이터 리유저블백',   emoji:'🛍️', total:400, color:'#34d399' },
+  { id:'toothk',  name:'빅스데이터 치약칫솔셋',   emoji:'🪥', total:300, color:'#60a5fa' },
+  { id:'umbrella',name:'빅스데이터 자동양우산',   emoji:'☂️', total:50,  color:'#f472b6' },
+  { id:'pouch',   name:'빅스데이터 여행용 파우치', emoji:'🧳', total:50,  color:'#a78bfa' },
+  { id:'fan',     name:'빅스데이터 냉각손풍기',   emoji:'🌬️', total:50,  color:'#22d3ee' },
+  { id:'charger', name:'빅스데이터 충전기&케이블', emoji:'🔌', total:50,  color:'#f97316' }
 ];
-const KEY = 'datafam-raffle-v1';
+const KEY = 'datafam-raffle-v2';
 
 /* ============ 상태 ============ */
 let state = load();
@@ -332,7 +373,7 @@ function fitWheel(){
 }
 
 function draw(){
-  const n = state.items.length, seg = Math.PI*2/n, c = size/2, r = c - 10;
+  const n = state.items.length, seg = Math.PI*2/n, c = size/2, r = c - 10, hubR = 52;
   ctx.clearRect(0,0,size,size);
 
   ctx.save();
@@ -360,10 +401,11 @@ function draw(){
     ctx.textAlign = flip ? 'left' : 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = out ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.97)';
-    const fs = Math.max(12, size*0.038);
+    const lab = fitLabel(it.name, r - 22 - hubR - 10, Math.max(12, size*0.038));
+    const fs = lab.fs;
     ctx.font = '700 ' + fs + 'px "Pretendard","Noto Sans KR",sans-serif';
     ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
-    ctx.fillText(it.name, x, -fs*0.55*s);
+    ctx.fillText(lab.text, x, -fs*0.55*s);
     ctx.font = '600 ' + (fs*0.72) + 'px "Pretendard","Noto Sans KR",sans-serif';
     ctx.fillStyle = out ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.78)';
     ctx.fillText(out ? 'SOLD OUT' : (it.left + '개 남음'), x, fs*0.62*s);
@@ -376,6 +418,22 @@ function draw(){
   ctx.beginPath();
   ctx.arc(c,c,r+3,0,Math.PI*2);
   ctx.strokeStyle = 'rgba(167,139,250,.55)'; ctx.lineWidth = 6; ctx.stroke();
+}
+
+// 조각 안에 들어가도록 라벨을 줄이고, 그래도 길면 앞머리(브랜드명)를 떼어낸다
+function fitLabel(text, maxW, fs){
+  const F = n => '700 ' + n + 'px "Pretendard","Noto Sans KR",sans-serif';
+  ctx.font = F(fs);
+  if(ctx.measureText(text).width <= maxW) return { text:text, fs:fs };
+  let t = text;
+  const sp = text.indexOf(' ');
+  if(sp > 0){
+    const rest = text.slice(sp + 1);
+    if(ctx.measureText(rest).width <= maxW) return { text:rest, fs:fs };
+    t = rest;
+  }
+  while(fs > 10 && ctx.measureText(t).width > maxW){ fs--; ctx.font = F(fs); }
+  return { text:t, fs:fs };
 }
 
 function shade(hex, amt){
@@ -441,11 +499,11 @@ function spin(){
 
   const n = state.items.length, seg = Math.PI*2/n;
   const jitter = (rand() - .5) * seg * 0.66;
-  const turns = 6 + Math.floor(rand()*3);
+  const turns = 4 + Math.floor(rand()*2);
   let target = -Math.PI/2 - (idx + .5)*seg + jitter;
   while(target < rot + turns*Math.PI*2) target += Math.PI*2;
 
-  const from = rot, delta = target - from, dur = 5200, t0 = performance.now();
+  const from = rot, delta = target - from, dur = 2500, t0 = performance.now();
   let lastSeg = Math.floor((rot + Math.PI/2) / seg);
 
   function frame(now){
@@ -475,6 +533,9 @@ function showResult(idx){
   $('rEmoji').textContent = it.emoji;
   $('rName').textContent = it.name;
   $('rSub').textContent = it.name + ' 남은 수량 ' + it.left + '개 · 전체 잔여 ' + sum(state.items,x=>x.left) + '개';
+  const done = it.left === 0;
+  $('rSoldout').classList.toggle('on', done);
+  if(done) $('rSoldoutText').textContent = '「' + it.name + '」이(가) 이번 지급으로 모두 소진되었습니다. 다른 기념품으로 교체할 수 있어요.';
   $('veil').classList.add('on');
   fanfare(); confetti();
   setTimeout(()=>$('rConfirm').focus(), 60);
@@ -498,6 +559,7 @@ function cancelResult(){
 }
 function closeResult(){
   $('veil').classList.remove('on');
+  $('rSoldout').classList.remove('on');
   $('btnSpin').disabled = false;
   stopConfetti();
 }
@@ -537,7 +599,9 @@ function render(){
       '<span class="cnt"><b>' + it.left + '</b> / ' + it.total + '</span></div>' +
       '<div class="bar"><i style="width:' + pct + '%;background:' + it.color + '"></i></div>' +
       '<div class="meta"><span>' + (it.left ? '당첨 확률 ' + prob : '소진 완료') + '</span>' +
-      '<span>' + (it.total - it.left) + '개 지급</span></div></div>';
+      '<span>' + (it.total - it.left) + '개 지급</span></div>' +
+      (it.left ? '' : '<button class="mini" data-swap="' + it.id + '">기념품 교체 · 재고 등록</button>') +
+      '</div>';
   }).join('');
 
   $('probNote').textContent = state.weighted
@@ -629,6 +693,40 @@ function resetAll(){
   $('sheetSettings').classList.remove('on');
 }
 
+/* ============ 소진 기념품 교체 ============ */
+let swapIdx = -1;
+function openSwap(idx){
+  swapIdx = idx;
+  const it = state.items[idx];
+  $('swapDesc').textContent = '「' + it.name + '」 자리에 새 기념품을 등록합니다. 지금까지의 추첨 기록은 이전 이름 그대로 남습니다.';
+  $('swapEmoji').value = it.emoji;
+  $('swapName').value = '';
+  $('swapQty').value = '';
+  $('sheetSwap').classList.add('on');
+  setTimeout(()=>$('swapName').focus(), 60);
+}
+function applySwap(){
+  if(swapIdx < 0) return;
+  const it = state.items[swapIdx];
+  const name = String($('swapName').value).trim();
+  const qty = Math.max(0, parseInt($('swapQty').value, 10) || 0);
+  if(!name){ alert('새 기념품 이름을 입력해 주세요.'); $('swapName').focus(); return; }
+  if(!qty){ alert('준비 수량을 1개 이상 입력해 주세요.'); $('swapQty').focus(); return; }
+  const emoji = String($('swapEmoji').value).trim();
+  it.name = name;
+  if(emoji) it.emoji = emoji;
+  it.total = qty;
+  it.left = qty;
+  swapIdx = -1;
+  $('sheetSwap').classList.remove('on');
+  $('rSoldout').classList.remove('on');
+  if(pending){
+    const cur = state.items[pending.idx];
+    $('rSub').textContent = cur.name + ' 남은 수량 ' + cur.left + '개 · 전체 잔여 ' + sum(state.items,x=>x.left) + '개';
+  }
+  save(); render(); draw();
+}
+
 /* ============ 기록 시트 ============ */
 function openHistory(){
   const h = state.history;
@@ -662,6 +760,14 @@ $('setSave').addEventListener('click', saveSettings);
 $('setClose').addEventListener('click', () => $('sheetSettings').classList.remove('on'));
 $('setReset').addEventListener('click', resetAll);
 $('setBody').addEventListener('input', updateSetSum);
+$('items').addEventListener('click', e => {
+  const b = e.target.closest('[data-swap]');
+  if(!b) return;
+  openSwap(state.items.findIndex(x => x.id === b.dataset.swap));
+});
+$('rSwap').addEventListener('click', () => { if(pending) openSwap(pending.idx); });
+$('swapApply').addEventListener('click', applySwap);
+$('swapCancel').addEventListener('click', () => { swapIdx = -1; $('sheetSwap').classList.remove('on'); });
 $('btnHistory').addEventListener('click', openHistory);
 $('logClose').addEventListener('click', () => $('sheetHistory').classList.remove('on'));
 $('logCsv').addEventListener('click', downloadCsv);
@@ -671,17 +777,26 @@ $('btnFull').addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', e => {
-  if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const inField = /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
+  const swapOpen = $('sheetSwap').classList.contains('on');
+  if(e.code === 'Escape'){
+    swapIdx = -1;
+    $('sheetSwap').classList.remove('on');
+    $('sheetSettings').classList.remove('on');
+    $('sheetHistory').classList.remove('on');
+    if(pending && !swapOpen) cancelResult();   // 교체 창만 닫을 땐 당첨 결과는 유지
+    return;
+  }
+  if(swapOpen){
+    if(e.code === 'Enter' || e.code === 'NumpadEnter') applySwap();
+    return;
+  }
+  if(inField) return;
   if(e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter'){
     e.preventDefault();
     if(pending) confirmResult();
     else if($('sheetSettings').classList.contains('on') || $('sheetHistory').classList.contains('on')) return;
     else spin();
-  }
-  if(e.code === 'Escape'){
-    if(pending) cancelResult();
-    $('sheetSettings').classList.remove('on');
-    $('sheetHistory').classList.remove('on');
   }
 });
 window.addEventListener('resize', () => {
